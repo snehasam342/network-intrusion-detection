@@ -15,3 +15,8 @@ Trained on a **300,000**-flow stratified subset and evaluated on all **504,473**
 | **F1-Score (Macro)** | 0.4644 | 0.7634 | 0.7643 |
 | **Binary Attack Recall** | 0.9350 | 0.9914 | 0.9937 |
 | **Training Time (sec)** | 9.25s | 29.09s | 13.74s |
+
+## What These Results Mean for an Intrusion Detection System
+- **Random Forest Lead:** Random Forest achieved the strongest overall performance (0.9981 accuracy, 0.9979 weighted F1, and 0.9937 binary attack recall), catching 99.37% of malicious flows while keeping false alarms low.
+- **Weighted vs. Macro F1:** Weighted F1 (0.9979) reflects overall traffic volume, whereas Macro F1 (0.7643) treats all 15 classes equally and shows that ultra-rare attacks (such as Heartbleed and SQL Injection) need class-imbalance tuning.
+- **Non-Linear Boundaries:** Tree models outperformed Logistic Regression (0.9350 binary attack recall) because network intrusion signatures across 69 flow features are non-linear.
