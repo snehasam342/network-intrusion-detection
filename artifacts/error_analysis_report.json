@@ -1,0 +1,454 @@
+{
+  "test_flows": 504473,
+  "benign_flows": 419297,
+  "attack_flows": 85176,
+  "false_positives": {
+    "count": 304,
+    "rate_pct": 0.0725,
+    "avg_confidence": 0.8363,
+    "true_benign_avg_confidence": 0.9987,
+    "breakdown": [
+      {
+        "predicted_attack": "PortScan",
+        "count": 181,
+        "pct_of_false_positives": 59.54
+      },
+      {
+        "predicted_attack": "Bot",
+        "count": 51,
+        "pct_of_false_positives": 16.78
+      },
+      {
+        "predicted_attack": "DoS Hulk",
+        "count": 49,
+        "pct_of_false_positives": 16.12
+      },
+      {
+        "predicted_attack": "DoS GoldenEye",
+        "count": 13,
+        "pct_of_false_positives": 4.28
+      },
+      {
+        "predicted_attack": "DoS Slowhttptest",
+        "count": 10,
+        "pct_of_false_positives": 3.29
+      }
+    ]
+  },
+  "false_negatives": {
+    "count": 423,
+    "rate_pct": 0.4966,
+    "avg_confidence": 0.6994,
+    "by_class": [
+      {
+        "attack_class": "Bot",
+        "support": 391,
+        "missed_as_benign": 157,
+        "false_negative_rate_pct": 40.15
+      },
+      {
+        "attack_class": "DoS Hulk",
+        "support": 34570,
+        "missed_as_benign": 109,
+        "false_negative_rate_pct": 0.32
+      },
+      {
+        "attack_class": "DDoS",
+        "support": 25603,
+        "missed_as_benign": 32,
+        "false_negative_rate_pct": 0.12
+      },
+      {
+        "attack_class": "DoS GoldenEye",
+        "support": 2057,
+        "missed_as_benign": 31,
+        "false_negative_rate_pct": 1.51
+      },
+      {
+        "attack_class": "SSH-Patator",
+        "support": 644,
+        "missed_as_benign": 18,
+        "false_negative_rate_pct": 2.8
+      },
+      {
+        "attack_class": "Web Attack - Brute Force",
+        "support": 294,
+        "missed_as_benign": 15,
+        "false_negative_rate_pct": 5.1
+      },
+      {
+        "attack_class": "DoS Slowhttptest",
+        "support": 1046,
+        "missed_as_benign": 12,
+        "false_negative_rate_pct": 1.15
+      },
+      {
+        "attack_class": "DoS slowloris",
+        "support": 1077,
+        "missed_as_benign": 10,
+        "false_negative_rate_pct": 0.93
+      },
+      {
+        "attack_class": "FTP-Patator",
+        "support": 1187,
+        "missed_as_benign": 10,
+        "false_negative_rate_pct": 0.84
+      },
+      {
+        "attack_class": "PortScan",
+        "support": 18164,
+        "missed_as_benign": 10,
+        "false_negative_rate_pct": 0.06
+      },
+      {
+        "attack_class": "Web Attack - XSS",
+        "support": 130,
+        "missed_as_benign": 8,
+        "false_negative_rate_pct": 6.15
+      },
+      {
+        "attack_class": "Infiltration",
+        "support": 7,
+        "missed_as_benign": 7,
+        "false_negative_rate_pct": 100.0
+      },
+      {
+        "attack_class": "Web Attack - Sql Injection",
+        "support": 4,
+        "missed_as_benign": 3,
+        "false_negative_rate_pct": 75.0
+      },
+      {
+        "attack_class": "Heartbleed",
+        "support": 2,
+        "missed_as_benign": 1,
+        "false_negative_rate_pct": 50.0
+      }
+    ]
+  },
+  "difficult_classes": [
+    {
+      "class_name": "Infiltration",
+      "support": 7,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "misclassified_count": 7,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 7
+    },
+    {
+      "class_name": "Web Attack - Sql Injection",
+      "support": 4,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "misclassified_count": 4,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 3
+    },
+    {
+      "class_name": "Web Attack - XSS",
+      "support": 130,
+      "precision": 0.369,
+      "recall": 0.2385,
+      "f1_score": 0.2897,
+      "misclassified_count": 99,
+      "most_common_wrong_prediction": "Web Attack - Brute Force",
+      "most_common_wrong_count": 91
+    },
+    {
+      "class_name": "Heartbleed",
+      "support": 2,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1_score": 0.6667,
+      "misclassified_count": 1,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 1
+    },
+    {
+      "class_name": "Bot",
+      "support": 391,
+      "precision": 0.8211,
+      "recall": 0.5985,
+      "f1_score": 0.6923,
+      "misclassified_count": 157,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 157
+    },
+    {
+      "class_name": "Web Attack - Brute Force",
+      "support": 294,
+      "precision": 0.6997,
+      "recall": 0.7687,
+      "f1_score": 0.7326,
+      "misclassified_count": 68,
+      "most_common_wrong_prediction": "Web Attack - XSS",
+      "most_common_wrong_count": 53
+    }
+  ],
+  "per_class_diagnostics": [
+    {
+      "class_name": "BENIGN",
+      "support": 419297,
+      "precision": 0.999,
+      "recall": 0.9993,
+      "f1_score": 0.9991,
+      "misclassified_count": 304,
+      "most_common_wrong_prediction": "PortScan",
+      "most_common_wrong_count": 181
+    },
+    {
+      "class_name": "Bot",
+      "support": 391,
+      "precision": 0.8211,
+      "recall": 0.5985,
+      "f1_score": 0.6923,
+      "misclassified_count": 157,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 157
+    },
+    {
+      "class_name": "DDoS",
+      "support": 25603,
+      "precision": 0.9997,
+      "recall": 0.9986,
+      "f1_score": 0.9991,
+      "misclassified_count": 36,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 32
+    },
+    {
+      "class_name": "DoS GoldenEye",
+      "support": 2057,
+      "precision": 0.9873,
+      "recall": 0.9791,
+      "f1_score": 0.9832,
+      "misclassified_count": 43,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 31
+    },
+    {
+      "class_name": "DoS Hulk",
+      "support": 34570,
+      "precision": 0.9979,
+      "recall": 0.9961,
+      "f1_score": 0.997,
+      "misclassified_count": 134,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 109
+    },
+    {
+      "class_name": "DoS Slowhttptest",
+      "support": 1046,
+      "precision": 0.9866,
+      "recall": 0.9876,
+      "f1_score": 0.9871,
+      "misclassified_count": 13,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 12
+    },
+    {
+      "class_name": "DoS slowloris",
+      "support": 1077,
+      "precision": 0.9991,
+      "recall": 0.9879,
+      "f1_score": 0.9935,
+      "misclassified_count": 13,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 10
+    },
+    {
+      "class_name": "FTP-Patator",
+      "support": 1187,
+      "precision": 1.0,
+      "recall": 0.9907,
+      "f1_score": 0.9953,
+      "misclassified_count": 11,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 10
+    },
+    {
+      "class_name": "Heartbleed",
+      "support": 2,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1_score": 0.6667,
+      "misclassified_count": 1,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 1
+    },
+    {
+      "class_name": "Infiltration",
+      "support": 7,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "misclassified_count": 7,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 7
+    },
+    {
+      "class_name": "PortScan",
+      "support": 18164,
+      "precision": 0.9899,
+      "recall": 0.9988,
+      "f1_score": 0.9943,
+      "misclassified_count": 22,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 10
+    },
+    {
+      "class_name": "SSH-Patator",
+      "support": 644,
+      "precision": 1.0,
+      "recall": 0.9705,
+      "f1_score": 0.985,
+      "misclassified_count": 19,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 18
+    },
+    {
+      "class_name": "Web Attack - Brute Force",
+      "support": 294,
+      "precision": 0.6997,
+      "recall": 0.7687,
+      "f1_score": 0.7326,
+      "misclassified_count": 68,
+      "most_common_wrong_prediction": "Web Attack - XSS",
+      "most_common_wrong_count": 53
+    },
+    {
+      "class_name": "Web Attack - Sql Injection",
+      "support": 4,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "misclassified_count": 4,
+      "most_common_wrong_prediction": "BENIGN",
+      "most_common_wrong_count": 3
+    },
+    {
+      "class_name": "Web Attack - XSS",
+      "support": 130,
+      "precision": 0.369,
+      "recall": 0.2385,
+      "f1_score": 0.2897,
+      "misclassified_count": 99,
+      "most_common_wrong_prediction": "Web Attack - Brute Force",
+      "most_common_wrong_count": 91
+    }
+  ],
+  "top_15_features": [
+    {
+      "rank": 1,
+      "feature": "Bwd Packet Length Std",
+      "gini_importance": 0.073205
+    },
+    {
+      "rank": 2,
+      "feature": "Bwd Packet Length Mean",
+      "gini_importance": 0.054842
+    },
+    {
+      "rank": 3,
+      "feature": "Packet Length Std",
+      "gini_importance": 0.053741
+    },
+    {
+      "rank": 4,
+      "feature": "Packet Length Variance",
+      "gini_importance": 0.053119
+    },
+    {
+      "rank": 5,
+      "feature": "Average Packet Size",
+      "gini_importance": 0.049349
+    },
+    {
+      "rank": 6,
+      "feature": "Avg Bwd Segment Size",
+      "gini_importance": 0.042886
+    },
+    {
+      "rank": 7,
+      "feature": "Subflow Fwd Bytes",
+      "gini_importance": 0.04253
+    },
+    {
+      "rank": 8,
+      "feature": "Packet Length Mean",
+      "gini_importance": 0.041891
+    },
+    {
+      "rank": 9,
+      "feature": "Total Length of Fwd Packets",
+      "gini_importance": 0.03972
+    },
+    {
+      "rank": 10,
+      "feature": "Bwd Packet Length Max",
+      "gini_importance": 0.039325
+    },
+    {
+      "rank": 11,
+      "feature": "Total Length of Bwd Packets",
+      "gini_importance": 0.033784
+    },
+    {
+      "rank": 12,
+      "feature": "Max Packet Length",
+      "gini_importance": 0.030676
+    },
+    {
+      "rank": 13,
+      "feature": "Subflow Bwd Bytes",
+      "gini_importance": 0.027433
+    },
+    {
+      "rank": 14,
+      "feature": "Fwd Packet Length Mean",
+      "gini_importance": 0.026499
+    },
+    {
+      "rank": 15,
+      "feature": "Bwd Header Length",
+      "gini_importance": 0.021991
+    }
+  ],
+  "feature_overlap_diagnostics": [
+    {
+      "feature": "Bwd Packet Length Std",
+      "true_benign_mean_z": -0.276,
+      "false_positive_mean_z": -0.408,
+      "missed_attack_fn_mean_z": -0.335
+    },
+    {
+      "feature": "Bwd Packet Length Mean",
+      "true_benign_mean_z": -0.268,
+      "false_positive_mean_z": -0.509,
+      "missed_attack_fn_mean_z": -0.426
+    },
+    {
+      "feature": "Packet Length Std",
+      "true_benign_mean_z": -0.258,
+      "false_positive_mean_z": -0.477,
+      "missed_attack_fn_mean_z": -0.392
+    },
+    {
+      "feature": "Packet Length Variance",
+      "true_benign_mean_z": -0.241,
+      "false_positive_mean_z": -0.304,
+      "missed_attack_fn_mean_z": -0.277
+    },
+    {
+      "feature": "Average Packet Size",
+      "true_benign_mean_z": -0.235,
+      "false_positive_mean_z": -0.584,
+      "missed_attack_fn_mean_z": -0.485
+    }
+  ],
+  "shap_status": "Skipped cleanly (ModuleNotFoundError); used exact Random Forest Gini importance.",
+  "shap_top_features": []
+}
