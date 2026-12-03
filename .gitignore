@@ -13,3 +13,5 @@ data/*.pcap
 Thumbs.db
 .DS_Store
 data/processed/
+
+artifacts/*.joblib
