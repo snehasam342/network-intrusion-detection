@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-12-08T16:11:03.378661+00:00",
+  "traffic_mode": "simulated_cicids2017_records",
+  "records_processed": 24,
+  "normal_predictions": 14,
+  "malicious_predictions": 10,
+  "alerts_generated": 10,
+  "binary_detection_accuracy": 0.9167,
+  "avg_record_latency_ms": 187.563,
+  "sample_output": {
+    "prediction": "Malicious",
+    "confidence": 1.0,
+    "risk": "CRITICAL"
+  },
+  "alerts_log_path": "artifacts\\alerts_log.jsonl"
+}
