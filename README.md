@@ -1,48 +1,21 @@
-\# AI-Based Network Intrusion Detection and Real-Time Alert System
+# AI-Based Network Intrusion Detection & Real-Time Alert System
 
+End-to-end machine learning intrusion detection system built on CIC-IDS2017 network flow telemetry, featuring a tuned Random Forest classifier (`99.82%` test accuracy), a FastAPI REST inference and alerting backend, and a real-time Streamlit Security Operations Center (SOC) dashboard.
 
+## Project Architecture
 
-A modular, machine-learning-powered Network Intrusion Detection System (NIDS) built to classify network traffic flows, detect cyberattacks, and generate real-time security alerts.
+- `src/preprocessing/` — Feature cleaning, infinity/NaN imputation, and schema alignment (`69` network flow features).
+- `src/models/` — Baseline and tuned Random Forest classifier training and evaluation.
+- `src/detection/` — Real-time inference engine with risk tiering (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) and JSONL alert logging.
+- `src/api/` — FastAPI REST service (`/health`, `/sample-request`, `/predict`, `/model-info`, `/alerts`).
+- `dashboard/` — Streamlit SOC dashboard connected to the FastAPI backend.
+- `configs/settings.yaml` — Centralized configuration with environment variable overrides.
+- `src/utils/logger.py` — Structured console and rotating file logger (`logs/system.log`).
+- `tests/` — Automated unit and end-to-end integration tests (`pytest`).
 
+## Quick Start (Local Windows / Linux / macOS)
 
-
-\## Project Structure
-
-\- `data/` — Local storage for CIC-IDS2017 CSV datasets (ignored by Git).
-
-\- `notebooks/` — Exploratory data analysis notebooks.
-
-\- `src/data/` — Dataset loading and schema verification modules.
-
-\- `src/preprocessing/` — Data cleaning, missing/infinite value handling, encoding, and scaling.
-
-\- `src/models/` — Machine learning model training and evaluation.
-
-\- `src/detection/` — Real-time traffic inspection and intrusion inference engine.
-
-\- `src/api/` — Backend API service for alert dispatch.
-
-\- `dashboard/` — Frontend monitoring interface.
-
-\- `configs/` — Configuration files for paths and parameters.
-
-\- `tests/` — Automated unit tests.
-
-
-
-\## Dataset
-
-This project uses the \*\*CIC-IDS2017\*\* benchmark dataset created by the Canadian Institute for Cybersecurity (CIC), containing labeled network flow records across benign traffic and 14 attack categories.
-
-
-
-\## Setup (Windows)
-
-```powershell
-
-python -m venv venv
-
-.\\venv\\Scripts\\Activate.ps1
-
-pip install -r requirements.txt
-
+1. **Clone & enter the repository**
+   ```bash
+   git clone <your-repo-url>
+   cd network-intrusion-detection

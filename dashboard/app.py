@@ -1,5 +1,6 @@
 from datetime import datetime
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -8,7 +9,9 @@ import plotly.express as px
 import requests
 import streamlit as st
 
-DEFAULT_API_URL = "http://127.0.0.1:8000"
+DEFAULT_API_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
+
+
 DATA_DIR = Path("data")
 
 st.set_page_config(
@@ -161,7 +164,7 @@ st.sidebar.markdown("---")
 st.sidebar.subheader("Live Traffic Simulation (via API)")
 st.sidebar.caption("Sends network flow payloads to FastAPI POST /predict in real time.")
 
-if st.sidebar.button("🔍 Inspect 1 Sample Flow", use_container_width=True, disabled=bool(health_err)):
+if st.sidebar.button("🔍 Inspect 1 Sample Flow", width="stretch", disabled=bool(health_err)):
     sample_payload, sample_err = fetch_json(api_url, "/sample-request")
     if sample_err:
         st.sidebar.error(sample_err)
@@ -181,7 +184,7 @@ if st.sidebar.button("🔍 Inspect 1 Sample Flow", use_container_width=True, dis
             )
 
 batch_size = st.sidebar.slider("Batch Stream Size (Flows)", min_value=5, max_value=25, value=10, step=5)
-if st.sidebar.button("⚡ Stream Traffic Batch", use_container_width=True, disabled=bool(health_err)):
+if st.sidebar.button("⚡ Stream Traffic Batch", width="stretch", disabled=bool(health_err)):
     selected_feats = tuple(model_info.get("selected_features", [])) if model_info else ()
     sensor_flows = load_mixed_sensor_flows(selected_feats, max_rows=50)
 
@@ -217,7 +220,7 @@ st.sidebar.subheader("Alert Log Filters")
 risk_filter = st.sidebar.selectbox("Filter Recent Alerts by Risk", options=["ALL", "CRITICAL", "HIGH", "MEDIUM"])
 alert_limit = st.sidebar.slider("Max Alerts to Display", min_value=5, max_value=100, value=20, step=5)
 
-if st.sidebar.button("🔄 Refresh Dashboard", use_container_width=True):
+if st.sidebar.button("🔄 Refresh Dashboard", width="stretch"):
     st.rerun()
 
 # --- Main Header ---
@@ -282,7 +285,7 @@ with col_left:
         )
         fig_donut.update_traces(textposition="inside", textinfo="percent+label+value")
         fig_donut.update_layout(margin=dict(t=20, b=20, l=10, r=10), height=320)
-        st.plotly_chart(fig_donut, use_container_width=True)
+        st.plotly_chart(fig_donut, width="stretch")
 
 with col_right:
     st.subheader("Traffic Activity & Threat Probability")
@@ -302,7 +305,7 @@ with col_right:
         )
         fig_activity.update_yaxes(range=[0, 1.05])
         fig_activity.update_layout(margin=dict(t=20, b=20, l=10, r=10), height=320)
-        st.plotly_chart(fig_activity, use_container_width=True)
+        st.plotly_chart(fig_activity, width="stretch")
 
 st.markdown("---")
 
@@ -335,7 +338,7 @@ with col_atk:
             margin=dict(t=20, b=20, l=10, r=10),
             height=320,
         )
-        st.plotly_chart(fig_attack, use_container_width=True)
+        st.plotly_chart(fig_attack, width="stretch")
 
 with col_risk:
     st.subheader("Risk Level & Model Confidence")
@@ -365,7 +368,7 @@ with col_risk:
         )
         fig_risk.update_traces(texttemplate="%{y} flows<br>(%{text}% conf)", textposition="outside")
         fig_risk.update_layout(showlegend=False, margin=dict(t=30, b=20, l=10, r=10), height=320)
-        st.plotly_chart(fig_risk, use_container_width=True)
+        st.plotly_chart(fig_risk, width="stretch")
 
 st.markdown("---")
 
@@ -396,7 +399,7 @@ else:
         formatted_alerts["confidence"] = formatted_alerts["confidence"].apply(
             lambda x: f"{float(x) * 100:.1f}%" if pd.notna(x) else "N/A"
         )
-    st.dataframe(formatted_alerts, use_container_width=True, hide_index=True)
+    st.dataframe(formatted_alerts, width="stretch", hide_index=True)
 
 st.markdown("---")
 
