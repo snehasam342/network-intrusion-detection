@@ -15,3 +15,5 @@ Thumbs.db
 data/processed/
 
 artifacts/*.joblib
+logs/
+artifacts/alerts_log.jsonl
