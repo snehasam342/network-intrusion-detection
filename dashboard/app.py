@@ -20,7 +20,9 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+from auth import require_login
 
+require_login()
 
 def fetch_json(base_url: str, endpoint: str, params: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str | None]:
     """Perform a GET request against the FastAPI backend."""
