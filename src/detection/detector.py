@@ -91,6 +91,7 @@ class RealTimeDetectionEngine:
         traffic_record: dict[str, Any],
         source: str = "simulated-traffic-stream",
         log_alerts: bool = True,
+        source_ip: str | None = None,
     ) -> dict[str, Any]:
         """
         Inspect a single network traffic record and return its prediction, confidence,
@@ -139,6 +140,7 @@ class RealTimeDetectionEngine:
                 "alert_id": f"ALERT-{uuid.uuid4().hex[:8].upper()}",
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "source": source,
+                "source_ip": source_ip,
                 "prediction": prediction,
                 "detected_class": detected_class,
                 "confidence": confidence,

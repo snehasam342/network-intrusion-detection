@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import ipaddress
 import json
 import math
 from pathlib import Path
@@ -59,6 +60,11 @@ class TrafficFlowRequest(BaseModel):
         default=True,
         description="Whether to record generated alerts in artifacts/alerts_log.jsonl.",
     )
+    source_ip: str | None = Field(
+        default=None,
+        max_length=45,
+        description="Optional source IPv4/IPv6 address associated with the traffic flow.",
+    )
 
     @field_validator("features")
     @classmethod
@@ -82,6 +88,7 @@ class AlertDetail(BaseModel):
     alert_id: str
     timestamp: str
     source: str
+    source_ip: str | None = None
     prediction: str
     detected_class: str
     confidence: float | None
@@ -213,11 +220,19 @@ def predict_traffic_flow(payload: TrafficFlowRequest) -> PredictionResponse:
             },
         )
 
+    validated_source_ip: str | None = None
+    if payload.source_ip and payload.source_ip.strip():
+        try:
+            validated_source_ip = str(ipaddress.ip_address(payload.source_ip.strip()))
+        except ValueError:
+            validated_source_ip = None
+
     try:
         result = detector.predict_record(
             traffic_record=payload.features,
             source=payload.source,
             log_alerts=payload.log_alert,
+            source_ip=validated_source_ip,
         )
     except ValueError as exc:
         raise HTTPException(

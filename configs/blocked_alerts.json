@@ -1,0 +1,38 @@
+{
+  "ALERT-3F926566": {
+    "alert_id": "ALERT-3F926566",
+    "detected_class": "DDoS",
+    "risk": "CRITICAL",
+    "destination_port": 80,
+    "reason": "Bulk CSV Mitigation (DDoS)",
+    "blocked_at": "2026-12-29 17:14:57 UTC",
+    "status": "BLOCKED / MITIGATED"
+  },
+  "ALERT-0E51CF6D": {
+    "alert_id": "ALERT-0E51CF6D",
+    "detected_class": "DDoS",
+    "risk": "CRITICAL",
+    "destination_port": 80,
+    "reason": "Bulk CSV Mitigation (DDoS)",
+    "blocked_at": "2026-12-29 17:14:57 UTC",
+    "status": "BLOCKED / MITIGATED"
+  },
+  "ALERT-A5D1038E": {
+    "alert_id": "ALERT-A5D1038E",
+    "detected_class": "DDoS",
+    "risk": "CRITICAL",
+    "destination_port": 80,
+    "reason": "Bulk CSV Mitigation (DDoS)",
+    "blocked_at": "2026-12-29 17:14:57 UTC",
+    "status": "BLOCKED / MITIGATED"
+  },
+  "ALERT-5BC54571": {
+    "alert_id": "ALERT-5BC54571",
+    "detected_class": "DDoS",
+    "risk": "CRITICAL",
+    "destination_port": 80,
+    "reason": "Bulk CSV Mitigation (DDoS)",
+    "blocked_at": "2026-12-29 17:14:57 UTC",
+    "status": "BLOCKED / MITIGATED"
+  }
+}

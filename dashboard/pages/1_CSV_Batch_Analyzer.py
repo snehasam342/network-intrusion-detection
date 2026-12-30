@@ -400,16 +400,16 @@ if not expected_features and isinstance(sample_probe, dict):
 # --- Section 1: Sample CSV Generator ---
 with st.expander("🧪 Step 1: Generate & Download a Test Network Traffic CSV", expanded=True):
     st.write(
-        "Pick a traffic scenario below (default 15 rows generates **6 Medium**, **3 High**, and **6 Normal** flows), download the CSV, and upload it in Step 2."
+        "Pick a traffic scenario below, download the CSV, and upload it in Step 2."
     )
     gen_col1, gen_col2, gen_col3 = st.columns([2, 1.3, 1.2])
     with gen_col1:
         scenario = st.selectbox(
             "Traffic Scenario",
             options=[
-                "Mixed Traffic (6 Medium, 3 High, 6 Normal)",
-                "Cyberattacks Only (Medium & High Severity)",
-                "Normal Traffic Only (BENIGN)",
+                "Mixed Traffic",
+                "Cyberattacks Only",
+                "Normal Traffic Only",
             ],
         )
     with gen_col2:

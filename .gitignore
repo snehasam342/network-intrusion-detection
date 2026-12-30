@@ -17,3 +17,8 @@ data/processed/
 artifacts/*.joblib
 logs/
 artifacts/alerts_log.jsonl
+*.bak
+.streamlit/secrets.toml
+!artifacts/final_candidate_model.joblib
+!artifacts/label_encoder.joblib
+!artifacts/preprocessing_pipeline.joblib

@@ -1,0 +1,16 @@
+{
+  "185.220.101.42": {
+    "ip": "185.220.101.42",
+    "reason": "Automated mitigation after 6 PortScan alerts",
+    "attack_type": "PortScan",
+    "blocked_at": "2026-12-15 16:50:54 UTC",
+    "status": "ACTIVE"
+  },
+  "198.51.100.77": {
+    "ip": "198.51.100.77",
+    "reason": "Automated mitigation after 6 DDoS alerts",
+    "attack_type": "DDoS",
+    "blocked_at": "2026-12-28 14:54:20 UTC",
+    "status": "ACTIVE"
+  }
+}
