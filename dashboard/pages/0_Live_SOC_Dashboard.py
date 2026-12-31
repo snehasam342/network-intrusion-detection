@@ -2,6 +2,7 @@ from datetime import datetime
 import math
 import os
 from pathlib import Path
+import random
 from typing import Any
 
 import pandas as pd
@@ -10,7 +11,6 @@ import requests
 import streamlit as st
 
 DEFAULT_API_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
-
 
 DATA_DIR = Path("data")
 
@@ -83,17 +83,19 @@ def _clean_record(rec: dict[str, Any]) -> dict[str, float]:
 
 
 @st.cache_data(show_spinner=False)
-def load_mixed_sensor_flows(selected_features: tuple[str, ...], max_rows: int = 40) -> list[dict[str, float]]:
-    """Load balanced, interleaved benign and multi-class attack flows from local CSVs."""
-    if not DATA_DIR.exists() or not selected_features:
-        return []
-
-    feature_list = list(selected_features)
-    attack_cap = max(1, max_rows // 2)
-    benign_cap = max_rows - attack_cap
+def load_flow_pools(
+    selected_features: tuple[str, ...],
+    benign_cap: int = 60,
+    per_class_cap: int = 30,
+) -> dict[str, Any]:
+    """Cache pools of real benign and per-class attack flows from local CSVs."""
     benign_rows: list[dict[str, float]] = []
     attack_by_class: dict[str, list[dict[str, float]]] = {}
 
+    if not DATA_DIR.exists() or not selected_features:
+        return {"benign": benign_rows, "attacks": attack_by_class}
+
+    feature_list = list(selected_features)
     for csv_path in sorted(DATA_DIR.rglob("*.csv")):
         try:
             chunk = pd.read_csv(csv_path, nrows=50_000, low_memory=False)
@@ -117,40 +119,79 @@ def load_mixed_sensor_flows(selected_features: tuple[str, ...], max_rows: int = 
             if attack_mask.any():
                 for lbl, grp in feats[attack_mask].groupby(labels[attack_mask]):
                     bucket = attack_by_class.setdefault(str(lbl), [])
-                    if len(bucket) < attack_cap:
-                        a_sub = grp.head(attack_cap - len(bucket))
+                    if len(bucket) < per_class_cap:
+                        a_sub = grp.head(per_class_cap - len(bucket))
                         bucket.extend(_clean_record(r) for r in a_sub.to_dict(orient="records"))
         except Exception:
             continue
 
-    # Cycle across every attack category so multiple attack classes appear immediately
-    attack_rows: list[dict[str, float]] = []
-    class_names = sorted(attack_by_class.keys())
-    round_idx = 0
-    while len(attack_rows) < attack_cap and class_names:
-        added = False
-        for cls in class_names:
-            bucket = attack_by_class[cls]
-            if round_idx < len(bucket):
-                attack_rows.append(bucket[round_idx])
-                added = True
-                if len(attack_rows) >= attack_cap:
-                    break
-        if not added:
-            break
-        round_idx += 1
+    return {"benign": benign_rows, "attacks": attack_by_class}
 
-    # Interleave Normal and Attack flows (Normal, Attack, Normal, Attack...)
+
+def get_session_attack_weights(class_names: list[str]) -> dict[str, float]:
+    """Assign skewed weights once per tab session so attack counts vary realistically."""
+    cached: dict[str, float] = st.session_state.get("attack_weights", {})
+    if cached and set(cached.keys()) == set(class_names):
+        return cached
+
+    weight_profile = [6.0, 4.0, 3.0, 2.0, 1.0, 0.8, 0.6]
+    shuffled = list(class_names)
+    random.shuffle(shuffled)
+    weights = {
+        cls: weight_profile[i] if i < len(weight_profile) else 0.5
+        for i, cls in enumerate(shuffled)
+    }
+    st.session_state.attack_weights = weights
+    return weights
+
+
+def sample_single_flow(pools: dict[str, Any], benign_prob: float = 0.6) -> dict[str, float] | None:
+    """Pick one real flow with ~60% Normal and ~40% weighted Malicious traffic."""
+    benign_pool: list[dict[str, float]] = pools.get("benign", [])
+    attacks_map: dict[str, list[dict[str, float]]] = pools.get("attacks", {})
+    class_names = sorted(attacks_map.keys())
+
+    if not benign_pool and not class_names:
+        return None
+    if benign_pool and (not class_names or random.random() < benign_prob):
+        return random.choice(benign_pool)
+
+    weight_map = get_session_attack_weights(class_names)
+    weights = [weight_map[cls] for cls in class_names]
+    chosen_cls = random.choices(class_names, weights=weights, k=1)[0]
+    return random.choice(attacks_map[chosen_cls])
+
+
+def sample_batch_flows(pools: dict[str, Any], batch_size: int) -> list[dict[str, float]]:
+    """Build a shuffled batch of mixed Normal traffic and unevenly distributed attack categories."""
+    benign_pool: list[dict[str, float]] = pools.get("benign", [])
+    attacks_map: dict[str, list[dict[str, float]]] = pools.get("attacks", {})
+    class_names = sorted(attacks_map.keys())
+
+    if not benign_pool and not class_names:
+        return []
+
+    if benign_pool and class_names:
+        normal_ratio = random.uniform(0.4, 0.55)
+        normal_count = max(1, min(batch_size - 1, round(batch_size * normal_ratio)))
+        attack_count = batch_size - normal_count
+    elif benign_pool:
+        normal_count, attack_count = batch_size, 0
+    else:
+        normal_count, attack_count = 0, batch_size
+
     flows: list[dict[str, float]] = []
-    i = 0
-    j = 0
-    while len(flows) < max_rows and (i < len(benign_rows) or j < len(attack_rows)):
-        if i < len(benign_rows):
-            flows.append(benign_rows[i])
-            i += 1
-        if len(flows) < max_rows and j < len(attack_rows):
-            flows.append(attack_rows[j])
-            j += 1
+    if normal_count > 0:
+        flows.extend(random.choices(benign_pool, k=normal_count))
+
+    if attack_count > 0 and class_names:
+        weight_map = get_session_attack_weights(class_names)
+        weights = [weight_map[cls] for cls in class_names]
+        chosen_classes = random.choices(class_names, weights=weights, k=attack_count)
+        for cls in chosen_classes:
+            flows.append(random.choice(attacks_map[cls]))
+
+    random.shuffle(flows)
     return flows
 
 
@@ -161,6 +202,8 @@ def init_session_state() -> None:
         st.session_state.seeded_from_alerts = False
     if "batch_cursor" not in st.session_state:
         st.session_state.batch_cursor = 0
+    if "attack_weights" not in st.session_state:
+        st.session_state.attack_weights = {}
 
 
 def seed_initial_events_from_alerts(alerts: list[dict[str, Any]]) -> None:
@@ -224,13 +267,22 @@ st.sidebar.subheader("Live Traffic Simulation (via API)")
 st.sidebar.caption("Sends network flow payloads to FastAPI POST /predict in real time.")
 
 if st.sidebar.button("🔍 Inspect 1 Sample Flow", width="stretch", disabled=bool(health_err)):
-    sample_payload, sample_err = fetch_json(api_url, "/sample-request")
+    selected_feats = tuple(model_info.get("selected_features", [])) if model_info else ()
+    flow_pools = load_flow_pools(selected_feats)
+    chosen_flow = sample_single_flow(flow_pools, benign_prob=0.6)
+
+    sample_err = None
+    if chosen_flow is None:
+        sample_payload, sample_err = fetch_json(api_url, "/sample-request")
+        if sample_payload and "features" in sample_payload:
+            chosen_flow = sample_payload["features"]
+
     if sample_err:
         st.sidebar.error(sample_err)
-    elif sample_payload and "features" in sample_payload:
+    elif chosen_flow is not None:
         pred_res, pred_err = post_prediction(
             api_url,
-            features=sample_payload["features"],
+            features=chosen_flow,
             source="dashboard-single-inspect",
             log_alert=True,
         )
@@ -245,7 +297,8 @@ if st.sidebar.button("🔍 Inspect 1 Sample Flow", width="stretch", disabled=boo
 batch_size = st.sidebar.slider("Batch Stream Size (Flows)", min_value=5, max_value=25, value=10, step=5)
 if st.sidebar.button("⚡ Stream Traffic Batch", width="stretch", disabled=bool(health_err)):
     selected_feats = tuple(model_info.get("selected_features", [])) if model_info else ()
-    sensor_flows = load_mixed_sensor_flows(selected_feats, max_rows=50)
+    flow_pools = load_flow_pools(selected_feats)
+    sensor_flows = sample_batch_flows(flow_pools, batch_size)
 
     if not sensor_flows:
         sample_payload, _ = fetch_json(api_url, "/sample-request")
@@ -255,8 +308,7 @@ if st.sidebar.button("⚡ Stream Traffic Batch", width="stretch", disabled=bool(
     if sensor_flows:
         progress = st.sidebar.progress(0, text="Sending flows to FastAPI...")
         sent = 0
-        for idx in range(batch_size):
-            flow = sensor_flows[(st.session_state.batch_cursor + idx) % len(sensor_flows)]
+        for idx, flow in enumerate(sensor_flows):
             pred_res, pred_err = post_prediction(
                 api_url,
                 features=flow,
@@ -269,7 +321,7 @@ if st.sidebar.button("⚡ Stream Traffic Batch", width="stretch", disabled=bool(
             if pred_res:
                 record_prediction_event(pred_res, "dashboard-stream-sensor")
                 sent += 1
-            progress.progress((idx + 1) / batch_size)
+            progress.progress((idx + 1) / len(sensor_flows))
         st.session_state.batch_cursor += sent
         progress.empty()
         st.sidebar.success(f"Analyzed {sent} flows via POST /predict")
