@@ -3,6 +3,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 from typing import Any
 
 import pandas as pd
@@ -142,6 +143,37 @@ def get_session_hotspot_weights(class_names: list[str]) -> dict[str, float]:
     return hotspots
 
 
+def get_critical_candidate_classes(class_names: list[str], critical_rule: str = "") -> list[str]:
+    """Prioritize attack classes likely to trigger CRITICAL risk using real backend predictions and policy rules."""
+    rule_lower = critical_rule.lower()
+    observed_critical_classes: set[str] = st.session_state.get("critical_classes", set())
+
+    rule_matches: list[str] = []
+    known_critical: list[str] = []
+    other_hints: list[str] = []
+
+    for cls in class_names:
+        cls_lower = cls.lower()
+        if cls in observed_critical_classes:
+            rule_matches.append(cls)
+        elif rule_lower and len(cls_lower) >= 3 and re.search(rf"\b{re.escape(cls_lower)}\b", rule_lower):
+            rule_matches.append(cls)
+        elif any(tok in cls_lower for tok in ("ddos", "bot", "xss")):
+            known_critical.append(cls)
+        elif any(tok in cls_lower for tok in ("infiltration", "heartbleed", "sql")):
+            other_hints.append(cls)
+
+    random.shuffle(rule_matches)
+    random.shuffle(known_critical)
+    random.shuffle(other_hints)
+
+    ordered: list[str] = []
+    for cls in rule_matches + known_critical + other_hints:
+        if cls not in ordered:
+            ordered.append(cls)
+    return ordered
+
+
 def sample_single_flow(pools: dict[str, Any]) -> dict[str, float] | None:
     """Pick one real flow targeting LOW (45%), MEDIUM (25%), HIGH (20%), and rare CRITICAL (10%)."""
     benign_pool: list[dict[str, float]] = pools.get("benign", [])
@@ -174,8 +206,12 @@ def sample_single_flow(pools: dict[str, Any]) -> dict[str, float] | None:
     return random.choice(benign_pool)
 
 
-def sample_batch_flows(pools: dict[str, Any], batch_size: int) -> list[dict[str, float]]:
-    """Build a shuffled batch maximizing attack category variety with uneven bar counts."""
+def sample_batch_flows(
+    pools: dict[str, Any],
+    batch_size: int,
+    critical_rule: str = "",
+) -> list[dict[str, float]]:
+    """Build a shuffled batch maximizing attack category variety with uneven bar counts and realistic CRITICAL presence."""
     benign_pool: list[dict[str, float]] = pools.get("benign", [])
     attacks_map: dict[str, list[dict[str, float]]] = pools.get("attacks", {})
     class_names = sorted(attacks_map.keys())
@@ -195,23 +231,37 @@ def sample_batch_flows(pools: dict[str, Any], batch_size: int) -> list[dict[str,
     flows: list[dict[str, float]] = []
 
     if attack_count > 0 and class_names:
-        if attack_count >= 5:
-            min_extra = max(2, round(attack_count * 0.35))
-        elif attack_count >= 3:
+        observed_critical: list[dict[str, float]] = st.session_state.observed_flows_by_risk.get("CRITICAL", [])
+        remaining_attack = attack_count
+
+        # Once a real CRITICAL flow has been seen, include 1 so CRITICAL stays present and small
+        if observed_critical and remaining_attack >= 2:
+            flows.append(random.choice(observed_critical))
+            remaining_attack -= 1
+
+        if remaining_attack >= 5:
+            min_extra = max(2, round(remaining_attack * 0.35))
+        elif remaining_attack >= 3:
             min_extra = 1
         else:
             min_extra = 0
 
-        # Prioritize unseen classes first, then include as many distinct classes as fit
+        # Prioritize unseen classes (and likely CRITICAL classes until seen once)
         seen: set[str] = st.session_state.seen_classes
-        unseen_classes = [c for c in class_names if c not in seen]
-        seen_list = [c for c in class_names if c in seen]
+        forced_critical = (
+            []
+            if observed_critical
+            else get_critical_candidate_classes(class_names, critical_rule)[:3]
+        )
+
+        unseen_classes = [c for c in class_names if c not in seen and c not in forced_critical]
+        seen_list = [c for c in class_names if c in seen and c not in forced_critical]
         random.shuffle(unseen_classes)
         random.shuffle(seen_list)
-        prioritized = unseen_classes + seen_list
+        prioritized = forced_critical + unseen_classes + seen_list
 
-        distinct_count = min(len(class_names), attack_count - min_extra)
-        extra_slots = attack_count - distinct_count
+        distinct_count = min(len(class_names), remaining_attack - min_extra)
+        extra_slots = remaining_attack - distinct_count
 
         chosen_distinct = prioritized[:distinct_count]
         for cls in chosen_distinct:
@@ -263,6 +313,8 @@ def init_session_state() -> None:
         st.session_state.class_last_risk = {}
     if "seen_classes" not in st.session_state:
         st.session_state.seen_classes = set()
+    if "critical_classes" not in st.session_state:
+        st.session_state.critical_classes = set()
     if "single_attack_idx" not in st.session_state:
         st.session_state.single_attack_idx = 0
 
@@ -322,6 +374,8 @@ def record_prediction_event(
     if prediction == "Malicious" and detected_class:
         st.session_state.seen_classes.add(str(detected_class))
         st.session_state.class_last_risk[str(detected_class)] = risk
+        if risk == "CRITICAL":
+            st.session_state.critical_classes.add(str(detected_class))
 
 
 init_session_state()
@@ -375,8 +429,11 @@ if st.sidebar.button("🔍 Inspect 1 Sample Flow", width="stretch", disabled=boo
 batch_size = st.sidebar.slider("Batch Stream Size (Flows)", min_value=5, max_value=40, value=20, step=5)
 if st.sidebar.button("⚡ Stream Traffic Batch", width="stretch", disabled=bool(health_err)):
     selected_feats = tuple(model_info.get("selected_features", [])) if model_info else ()
+    risk_policy = model_info.get("risk_policy") if (model_info and isinstance(model_info.get("risk_policy"), dict)) else {}
+    critical_rule = str(risk_policy.get("CRITICAL", ""))
+
     flow_pools = load_flow_pools(selected_feats)
-    sensor_flows = sample_batch_flows(flow_pools, batch_size)
+    sensor_flows = sample_batch_flows(flow_pools, batch_size, critical_rule=critical_rule)
 
     if not sensor_flows:
         sample_payload, _ = fetch_json(api_url, "/sample-request")
