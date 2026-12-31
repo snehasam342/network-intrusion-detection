@@ -31,6 +31,7 @@ from auth import require_login
 
 require_login()
 
+
 def fetch_json(base_url: str, endpoint: str, params: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str | None]:
     """Perform a GET request against the FastAPI backend."""
     try:
@@ -69,38 +70,87 @@ def post_prediction(
         return None, f"Prediction failed: {exc}"
 
 
+def _clean_record(rec: dict[str, Any]) -> dict[str, float]:
+    """Convert a row dictionary into clean JSON-safe Python floats."""
+    cleaned: dict[str, float] = {}
+    for k, v in rec.items():
+        try:
+            val = float(v)
+            cleaned[k] = 0.0 if (math.isnan(val) or math.isinf(val)) else round(val, 4)
+        except (TypeError, ValueError):
+            cleaned[k] = 0.0
+    return cleaned
+
+
 @st.cache_data(show_spinner=False)
 def load_mixed_sensor_flows(selected_features: tuple[str, ...], max_rows: int = 40) -> list[dict[str, float]]:
-    """Load real benign and attack flow feature dictionaries from local CSVs to act as a traffic sensor."""
-    flows: list[dict[str, float]] = []
-    if not DATA_DIR.exists():
-        return flows
+    """Load balanced, interleaved benign and multi-class attack flows from local CSVs."""
+    if not DATA_DIR.exists() or not selected_features:
+        return []
 
     feature_list = list(selected_features)
+    attack_cap = max(1, max_rows // 2)
+    benign_cap = max_rows - attack_cap
+    benign_rows: list[dict[str, float]] = []
+    attack_by_class: dict[str, list[dict[str, float]]] = {}
+
     for csv_path in sorted(DATA_DIR.rglob("*.csv")):
         try:
-            chunk = pd.read_csv(csv_path, nrows=15_000, low_memory=False)
+            chunk = pd.read_csv(csv_path, nrows=50_000, low_memory=False)
             chunk.columns = [str(c).strip() for c in chunk.columns]
-            if not all(f in chunk.columns for f in feature_list):
+            if not all(f in chunk.columns for f in feature_list) or "Label" not in chunk.columns:
                 continue
 
-            if "Label" in chunk.columns:
-                benign = chunk[chunk["Label"] == "BENIGN"].head(max_rows // 2)
-                attacks = chunk[chunk["Label"] != "BENIGN"].head(max_rows // 2)
-                subset = pd.concat([benign, attacks], ignore_index=True)
-            else:
-                subset = chunk.head(max_rows)
+            labels = chunk["Label"].astype(str).str.strip()
+            feats = (
+                chunk[feature_list]
+                .apply(pd.to_numeric, errors="coerce")
+                .replace([float("inf"), float("-inf")], 0.0)
+                .fillna(0.0)
+            )
 
-            for _, row in subset.iterrows():
-                record: dict[str, float] = {}
-                for feat in feature_list:
-                    val = pd.to_numeric(row[feat], errors="coerce")
-                    record[feat] = 0.0 if pd.isna(val) or math.isinf(float(val)) else round(float(val), 4)
-                flows.append(record)
-                if len(flows) >= max_rows:
-                    return flows
+            if len(benign_rows) < benign_cap:
+                b_sub = feats[labels == "BENIGN"].head(benign_cap - len(benign_rows))
+                benign_rows.extend(_clean_record(r) for r in b_sub.to_dict(orient="records"))
+
+            attack_mask = (labels != "BENIGN") & (labels != "") & (labels.str.lower() != "nan")
+            if attack_mask.any():
+                for lbl, grp in feats[attack_mask].groupby(labels[attack_mask]):
+                    bucket = attack_by_class.setdefault(str(lbl), [])
+                    if len(bucket) < attack_cap:
+                        a_sub = grp.head(attack_cap - len(bucket))
+                        bucket.extend(_clean_record(r) for r in a_sub.to_dict(orient="records"))
         except Exception:
             continue
+
+    # Cycle across every attack category so multiple attack classes appear immediately
+    attack_rows: list[dict[str, float]] = []
+    class_names = sorted(attack_by_class.keys())
+    round_idx = 0
+    while len(attack_rows) < attack_cap and class_names:
+        added = False
+        for cls in class_names:
+            bucket = attack_by_class[cls]
+            if round_idx < len(bucket):
+                attack_rows.append(bucket[round_idx])
+                added = True
+                if len(attack_rows) >= attack_cap:
+                    break
+        if not added:
+            break
+        round_idx += 1
+
+    # Interleave Normal and Attack flows (Normal, Attack, Normal, Attack...)
+    flows: list[dict[str, float]] = []
+    i = 0
+    j = 0
+    while len(flows) < max_rows and (i < len(benign_rows) or j < len(attack_rows)):
+        if i < len(benign_rows):
+            flows.append(benign_rows[i])
+            i += 1
+        if len(flows) < max_rows and j < len(attack_rows):
+            flows.append(attack_rows[j])
+            j += 1
     return flows
 
 
@@ -253,7 +303,8 @@ all_alerts_payload, _ = fetch_json(api_url, "/alerts", params={"limit": 200})
 alerts_list = alerts_payload.get("alerts", []) if alerts_payload else []
 total_logged_alerts = all_alerts_payload.get("total_matching_alerts", len(alerts_list)) if all_alerts_payload else 0
 
-seed_initial_events_from_alerts(all_alerts_payload.get("alerts", []) if all_alerts_payload else [])
+# Disabled so the dashboard starts cleanly at 0 instead of 100% old malicious alerts
+# seed_initial_events_from_alerts(all_alerts_payload.get("alerts", []) if all_alerts_payload else [])
 
 events_df = pd.DataFrame(st.session_state.traffic_events)
 
