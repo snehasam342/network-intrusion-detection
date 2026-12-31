@@ -85,8 +85,8 @@ def _clean_record(rec: dict[str, Any]) -> dict[str, float]:
 @st.cache_data(show_spinner=False)
 def load_flow_pools(
     selected_features: tuple[str, ...],
-    benign_cap: int = 60,
-    per_class_cap: int = 30,
+    benign_cap: int = 80,
+    per_class_cap: int = 40,
 ) -> dict[str, Any]:
     """Cache pools of real benign and per-class attack flows from local CSVs."""
     benign_rows: list[dict[str, float]] = []
@@ -128,42 +128,54 @@ def load_flow_pools(
     return {"benign": benign_rows, "attacks": attack_by_class}
 
 
-def get_session_attack_weights(class_names: list[str]) -> dict[str, float]:
-    """Assign skewed weights once per tab session so attack counts vary realistically."""
-    cached: dict[str, float] = st.session_state.get("attack_weights", {})
-    if cached and set(cached.keys()) == set(class_names):
+def get_session_hotspot_weights(class_names: list[str]) -> dict[str, float]:
+    """Pick 2-3 hotspot classes per session so attack bar counts look naturally uneven."""
+    cached: dict[str, float] = st.session_state.get("hotspot_weights", {})
+    if cached and set(cached.keys()).issubset(set(class_names)):
         return cached
 
-    weight_profile = [6.0, 4.0, 3.0, 2.0, 1.0, 0.8, 0.6]
+    weight_pattern = [5.0, 3.0, 1.5]
     shuffled = list(class_names)
     random.shuffle(shuffled)
-    weights = {
-        cls: weight_profile[i] if i < len(weight_profile) else 0.5
-        for i, cls in enumerate(shuffled)
-    }
-    st.session_state.attack_weights = weights
-    return weights
+    hotspots = {cls: weight_pattern[i] for i, cls in enumerate(shuffled[:3])}
+    st.session_state.hotspot_weights = hotspots
+    return hotspots
 
 
-def sample_single_flow(pools: dict[str, Any], benign_prob: float = 0.6) -> dict[str, float] | None:
-    """Pick one real flow with ~60% Normal and ~40% weighted Malicious traffic."""
+def sample_single_flow(pools: dict[str, Any]) -> dict[str, float] | None:
+    """Pick one real flow targeting LOW (45%), MEDIUM (25%), HIGH (20%), and rare CRITICAL (10%)."""
     benign_pool: list[dict[str, float]] = pools.get("benign", [])
     attacks_map: dict[str, list[dict[str, float]]] = pools.get("attacks", {})
     class_names = sorted(attacks_map.keys())
 
     if not benign_pool and not class_names:
         return None
-    if benign_pool and (not class_names or random.random() < benign_prob):
+
+    observed: dict[str, list[dict[str, float]]] = st.session_state.observed_flows_by_risk
+    target_tier = random.choices(
+        ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+        weights=[45, 25, 20, 10],
+        k=1,
+    )[0]
+
+    # Reuse a real flow previously scored at the chosen tier by FastAPI
+    if observed.get(target_tier):
+        return random.choice(observed[target_tier])
+
+    # Before all tiers are seen, sample benign for LOW and cycle across all attack classes otherwise
+    if target_tier == "LOW" and benign_pool:
         return random.choice(benign_pool)
 
-    weight_map = get_session_attack_weights(class_names)
-    weights = [weight_map[cls] for cls in class_names]
-    chosen_cls = random.choices(class_names, weights=weights, k=1)[0]
-    return random.choice(attacks_map[chosen_cls])
+    if class_names:
+        idx = st.session_state.single_attack_idx % len(class_names)
+        st.session_state.single_attack_idx += 1
+        return random.choice(attacks_map[class_names[idx]])
+
+    return random.choice(benign_pool)
 
 
 def sample_batch_flows(pools: dict[str, Any], batch_size: int) -> list[dict[str, float]]:
-    """Build a shuffled batch of mixed Normal traffic and unevenly distributed attack categories."""
+    """Build a shuffled batch maximizing attack category variety with uneven bar counts."""
     benign_pool: list[dict[str, float]] = pools.get("benign", [])
     attacks_map: dict[str, list[dict[str, float]]] = pools.get("attacks", {})
     class_names = sorted(attacks_map.keys())
@@ -172,7 +184,7 @@ def sample_batch_flows(pools: dict[str, Any], batch_size: int) -> list[dict[str,
         return []
 
     if benign_pool and class_names:
-        normal_ratio = random.uniform(0.4, 0.55)
+        normal_ratio = random.uniform(0.30, 0.36)
         normal_count = max(1, min(batch_size - 1, round(batch_size * normal_ratio)))
         attack_count = batch_size - normal_count
     elif benign_pool:
@@ -181,15 +193,51 @@ def sample_batch_flows(pools: dict[str, Any], batch_size: int) -> list[dict[str,
         normal_count, attack_count = 0, batch_size
 
     flows: list[dict[str, float]] = []
-    if normal_count > 0:
-        flows.extend(random.choices(benign_pool, k=normal_count))
 
     if attack_count > 0 and class_names:
-        weight_map = get_session_attack_weights(class_names)
-        weights = [weight_map[cls] for cls in class_names]
-        chosen_classes = random.choices(class_names, weights=weights, k=attack_count)
-        for cls in chosen_classes:
+        if attack_count >= 5:
+            min_extra = max(2, round(attack_count * 0.35))
+        elif attack_count >= 3:
+            min_extra = 1
+        else:
+            min_extra = 0
+
+        # Prioritize unseen classes first, then include as many distinct classes as fit
+        seen: set[str] = st.session_state.seen_classes
+        unseen_classes = [c for c in class_names if c not in seen]
+        seen_list = [c for c in class_names if c in seen]
+        random.shuffle(unseen_classes)
+        random.shuffle(seen_list)
+        prioritized = unseen_classes + seen_list
+
+        distinct_count = min(len(class_names), attack_count - min_extra)
+        extra_slots = attack_count - distinct_count
+
+        chosen_distinct = prioritized[:distinct_count]
+        for cls in chosen_distinct:
             flows.append(random.choice(attacks_map[cls]))
+
+        # Spend remaining slots unevenly on hotspot classes (avoid piling extra onto CRITICAL)
+        if extra_slots > 0:
+            hotspot_weights = get_session_hotspot_weights(class_names)
+            class_last_risk: dict[str, str] = st.session_state.class_last_risk
+
+            candidates = [
+                c
+                for c in chosen_distinct
+                if c in hotspot_weights and class_last_risk.get(c) != "CRITICAL"
+            ]
+            if not candidates:
+                candidates = [c for c in chosen_distinct if class_last_risk.get(c) != "CRITICAL"]
+            if not candidates:
+                candidates = list(chosen_distinct)
+
+            weights = [hotspot_weights.get(c, 1.0) for c in candidates]
+            for cls in random.choices(candidates, weights=weights, k=extra_slots):
+                flows.append(random.choice(attacks_map[cls]))
+
+    if normal_count > 0:
+        flows.extend(random.choices(benign_pool, k=normal_count))
 
     random.shuffle(flows)
     return flows
@@ -202,8 +250,21 @@ def init_session_state() -> None:
         st.session_state.seeded_from_alerts = False
     if "batch_cursor" not in st.session_state:
         st.session_state.batch_cursor = 0
-    if "attack_weights" not in st.session_state:
-        st.session_state.attack_weights = {}
+    if "hotspot_weights" not in st.session_state:
+        st.session_state.hotspot_weights = {}
+    if "observed_flows_by_risk" not in st.session_state:
+        st.session_state.observed_flows_by_risk = {
+            "LOW": [],
+            "MEDIUM": [],
+            "HIGH": [],
+            "CRITICAL": [],
+        }
+    if "class_last_risk" not in st.session_state:
+        st.session_state.class_last_risk = {}
+    if "seen_classes" not in st.session_state:
+        st.session_state.seen_classes = set()
+    if "single_attack_idx" not in st.session_state:
+        st.session_state.single_attack_idx = 0
 
 
 def seed_initial_events_from_alerts(alerts: list[dict[str, Any]]) -> None:
@@ -229,21 +290,38 @@ def seed_initial_events_from_alerts(alerts: list[dict[str, Any]]) -> None:
     st.session_state.seeded_from_alerts = True
 
 
-def record_prediction_event(result: dict[str, Any], source: str) -> None:
+def record_prediction_event(
+    result: dict[str, Any],
+    source: str,
+    flow: dict[str, float] | None = None,
+) -> None:
     conf = result.get("confidence")
     mal_prob = result.get("malicious_probability")
+    prediction = result.get("prediction", "Normal")
+    detected_class = result.get("detected_class", "BENIGN")
+    risk = str(result.get("risk", "LOW")).upper()
+
     st.session_state.traffic_events.append(
         {
             "timestamp": datetime.now().strftime("%H:%M:%S"),
-            "prediction": result.get("prediction", "Normal"),
-            "detected_class": result.get("detected_class", "BENIGN"),
+            "prediction": prediction,
+            "detected_class": detected_class,
             "confidence": float(conf) if conf is not None else 0.0,
             "malicious_probability": float(mal_prob) if mal_prob is not None else 0.0,
-            "risk": result.get("risk", "LOW"),
+            "risk": risk,
             "latency_ms": result.get("latency_ms"),
             "source": source,
         }
     )
+
+    if flow is not None and risk in st.session_state.observed_flows_by_risk:
+        bucket = st.session_state.observed_flows_by_risk[risk]
+        if len(bucket) < 25:
+            bucket.append(flow)
+
+    if prediction == "Malicious" and detected_class:
+        st.session_state.seen_classes.add(str(detected_class))
+        st.session_state.class_last_risk[str(detected_class)] = risk
 
 
 init_session_state()
@@ -269,7 +347,7 @@ st.sidebar.caption("Sends network flow payloads to FastAPI POST /predict in real
 if st.sidebar.button("🔍 Inspect 1 Sample Flow", width="stretch", disabled=bool(health_err)):
     selected_feats = tuple(model_info.get("selected_features", [])) if model_info else ()
     flow_pools = load_flow_pools(selected_feats)
-    chosen_flow = sample_single_flow(flow_pools, benign_prob=0.6)
+    chosen_flow = sample_single_flow(flow_pools)
 
     sample_err = None
     if chosen_flow is None:
@@ -289,12 +367,12 @@ if st.sidebar.button("🔍 Inspect 1 Sample Flow", width="stretch", disabled=boo
         if pred_err:
             st.sidebar.error(pred_err)
         elif pred_res:
-            record_prediction_event(pred_res, "dashboard-single-inspect")
+            record_prediction_event(pred_res, "dashboard-single-inspect", flow=chosen_flow)
             st.sidebar.info(
                 f"Result: **{pred_res['prediction']}** ({pred_res['detected_class']}) • Risk: **{pred_res['risk']}**"
             )
 
-batch_size = st.sidebar.slider("Batch Stream Size (Flows)", min_value=5, max_value=25, value=10, step=5)
+batch_size = st.sidebar.slider("Batch Stream Size (Flows)", min_value=5, max_value=40, value=20, step=5)
 if st.sidebar.button("⚡ Stream Traffic Batch", width="stretch", disabled=bool(health_err)):
     selected_feats = tuple(model_info.get("selected_features", [])) if model_info else ()
     flow_pools = load_flow_pools(selected_feats)
@@ -319,9 +397,12 @@ if st.sidebar.button("⚡ Stream Traffic Batch", width="stretch", disabled=bool(
                 st.sidebar.error(pred_err)
                 break
             if pred_res:
-                record_prediction_event(pred_res, "dashboard-stream-sensor")
+                record_prediction_event(pred_res, "dashboard-stream-sensor", flow=flow)
                 sent += 1
-            progress.progress((idx + 1) / len(sensor_flows))
+            progress.progress(
+                (idx + 1) / len(sensor_flows),
+                text=f"Sending flow {idx + 1}/{len(sensor_flows)} to FastAPI...",
+            )
         st.session_state.batch_cursor += sent
         progress.empty()
         st.sidebar.success(f"Analyzed {sent} flows via POST /predict")
@@ -446,6 +527,7 @@ with col_atk:
         )
         fig_attack.update_layout(
             showlegend=False,
+            xaxis={"dtick": 1},
             yaxis={"categoryorder": "total ascending"},
             margin=dict(t=20, b=20, l=10, r=10),
             height=320,
